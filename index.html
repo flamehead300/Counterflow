@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Counterflow | Adaptive Topology Lab + Charge Clustering</title>
+<style>
+:root{color-scheme:dark;--bg:#090e16;--panel:#111a27;--line:#29394b;--text:#eaf2ff;--muted:#a7b6c9;--teal:#80e5d8;--orange:#ffac76}*{box-sizing:border-box}body{margin:auto;padding:22px;max-width:1250px;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif}h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.055em;margin:0}h2{font-size:17px;margin:0 0 8px}p{margin:7px 0;color:var(--muted)}small,.mono,output{font:12px/1.6 ui-monospace,monospace;color:var(--teal)}.tag{color:var(--teal);letter-spacing:.12em}.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:15px 0}label{display:block;color:var(--muted);font-size:12px}select,input[type=number],button{font:inherit;color:var(--text);background:#233248;border:1px solid #36485e;border-radius:7px;padding:8px;max-width:100%}select,input[type=number]{width:100%}input[type=range]{width:100%;accent-color:var(--teal)}output{float:right}button{cursor:pointer}button:hover{background:#334c65}button.primary{background:var(--teal);color:#092027;font-weight:700}button:disabled{opacity:.45;cursor:default}.buttons{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:12px 0}.layout{display:grid;grid-template-columns:1.08fr 1fr;gap:12px}.maps{display:grid;grid-template-columns:1fr 1fr;gap:9px}figure{margin:0;min-width:0}canvas{display:block;width:100%;background:#080d15;border-radius:6px;image-rendering:pixelated}figcaption{font-size:12px;color:var(--muted);margin:5px 0 8px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.metric{background:#101825;border:1px solid var(--line);padding:9px;border-radius:8px;min-width:0}.metric strong{display:block;font:clamp(13px,2.2vw,20px) ui-monospace,monospace;overflow-wrap:anywhere}.metric span{color:var(--muted);font-size:11px}.warn{color:var(--orange)}#status{padding:8px 0;min-height:38px}.legend{height:7px;border-radius:4px;margin:5px 0;background:linear-gradient(90deg,#ff985d,#111a27,#76f0df)}.legend.energy{background:linear-gradient(90deg,#080d15,#26558b,#ffcb74,#fff)}details{margin-top:12px}summary{cursor:pointer;font-weight:600}code{white-space:normal;color:#b2eee7}table{border-collapse:collapse;width:100%;font-size:12px}td,th{padding:5px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--muted)}.foot{font-size:12px;color:var(--muted)}@media(max-width:760px){body{padding:10px}.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.card{padding:10px}}
+</style></head><body>
+<small class="tag">SPRING THEORY / LAYER A / CLASSICAL FIELD EXPERIMENT</small><h1>Counterflow · Adaptive Topology Lab</h1><small>V2.1 · Charge clustering</small>
+<p>Can interacting fields generate persistent, finite-energy structures with distinguishable topology without a fractal or a pre-existing knot? Test a two-dimensional unit-vector field with smooth, reproducible initial velocities. No fractal is used. A geometric acceptance guard preserves the initial degree on every accepted step; nested whole-grid refinement responds to large spatial gradients.</p>
+<div class="card controls">
+<label>Experiment<select id="preset"><option value="kick">Discovery · uniform field + smooth velocity noise</option><option value="vacuum">Null control · uniform vacuum</option><option value="seed">Positive control · one pre-seeded skyrmion</option><option value="pair">Positive control · seeded opposite-charge pair</option></select></label>
+<label>Initial grid (side 24)<select id="grid"><option selected>49</option><option>73</option><option>97</option><option>121</option></select></label>
+<label>Maximum grid size<select id="maxGrid"><option selected>193</option><option>289</option><option>385</option></select></label>
+<label>Refinement trigger (edge angle)<select id="refineAngle"><option>45</option><option selected>60</option><option>70</option></select></label>
+<label>Maximum time step<select id="dt"><option value="0.004" selected>0.004</option><option value="0.008">0.008</option><option value="0.012">0.012</option></select></label>
+<label>Random seed<input id="seed" type="number" value="42" step="1"></label>
+<label>Skyrme stiffness β <output id="betaOut"></output><input id="beta" type="range" min="0" max="2" step="0.1" value="1"></label>
+<label>Vacuum bias μ <output id="muOut"></output><input id="mu" type="range" min="0.2" max="1.2" step="0.1" value="0.6"></label>
+<label>Velocity RMS <output id="ampOut"></output><input id="amp" type="range" min="0" max="6" step="0.25" value="2"></label>
+<label>Relaxation damping γ <output id="dampOut"></output><input id="damp" type="range" min="0" max="1" step="0.05" value="0.25"></label>
+<label>Conservative evolution until t<select id="quench"><option value="0">0</option><option value="5" selected>5</option><option value="10">10</option><option value="20">20</option><option value="100000">Never damp</option></select></label>
+<label>Steps per animation frame<select id="speed"><option>1</option><option selected>4</option><option>8</option><option>16</option></select></label>
+</div>
+<div class="buttons"><button class="primary" id="play">Run</button><button id="step">Step</button><button id="reset">Restart / apply parameters</button><button id="probe">Perturb / test survival</button><button id="csv">Export measurements (CSV)</button><button id="meshCsv">Export mesh events</button><button id="png">Save field view (PNG)</button><span class="mono" id="dirty"></span></div>
+<div class="metrics" id="metrics"></div><div id="status" role="status"></div>
+<div class="layout">
+<article class="card"><h2>Spatial field · x–y plane</h2><div class="maps">
+<figure><canvas id="orientation"></canvas><figcaption>Internal orientation: hue = atan2(n₂,n₁); white = north, dark = south.</figcaption></figure>
+<figure><canvas id="charge"></canvas><div class="legend"></div><figcaption>Signed topological density q. Orange − / teal +. Fixed saturation at |q| = 0.25.</figcaption></figure>
+<figure><canvas id="energy"></canvas><div class="legend energy"></div><figcaption>Energy density, log display (fixed scale). Includes kinetic, gradient, Skyrme and potential energy.</figcaption></figure>
+<figure><canvas id="south"></canvas><figcaption>Vacuum deviation (1−n₃)/2. Rings mark local south-core candidates, not certified particles.</figcaption></figure>
+</div><p class="foot">Fixed north-pole boundary. All maps share the same coordinates. Circles indicate the radius used to measure a candidate's local charge.</p></article>
+<article class="card"><h2>Conservation and survival</h2><canvas id="plot" width="760" height="370" style="image-rendering:auto"></canvas><p class="foot">Top: total energy (teal) and energy + damping loss − injected energy − signed remesh energy change (dashed). Raw and remesh-adjusted errors are reported separately. Bottom: net Q (teal), positive charge (gold), magnitude of negative charge (purple). Axes rescale to the recorded run.</p><h2>Local charge candidates</h2><div id="candidates"></div><p class="foot">A candidate is a connected region with n₃ &lt; −0.45 and approximate disk charge |Q<sub>disk</sub>| ≥ 0.75; the disk radius is 3 units. Continuous tracking requires the same sign and nearby center. A candidate is persistent after 5 time units. This is a screening diagnostic, not a proof of stability or local charge quantization.</p><p class="foot" id="initial"></p><h2>Adaptive mesh events</h2><div id="events"></div><p class="foot">Refinements double the number of intervals in each direction. No coarsening or patch-local AMR is used. The solver pauses rather than advancing if it cannot guarantee the topology guard.</p></article>
+</div>
+<article class="card" style="margin-top:12px"><h2>Topological charge clustering</h2><p>Separate compact, sign-coherent winding from distributed field fluctuations. This is an instantaneous, read-only diagnostic; it does not change field evolution.</p><div class="layout"><div><label>Minimum |q| density (charge per unit area)<select id="clusterCut"><option value="0.0025">0.0025</option><option value="0.005">0.005</option><option value="0.01" selected>0.010</option><option value="0.02">0.020</option><option value="0.04">0.040</option></select></label><p class="mono" id="clusterTime"></p><figure><canvas id="clusterMap"></canvas><figcaption>Bright teal / orange: localized positive / negative winding. Muted teal / brown: residual background, including rejected regions and subthreshold density. Same x–y orientation as the original maps.</figcaption></figure></div><div><div class="metrics" id="clusterMetrics" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div><div id="clusterTable" style="overflow-x:auto"></div><p class="foot">Region numbers belong to this snapshot only, not persistent object IDs. Coordinates use the same normalized domain [−12, 12] as the field.</p></div></div><details><summary>Clustering criteria and charge accounting</summary><p>Compute each oriented spherical triangle’s signed solid-angle charge Qᵢ and density qᵢ = Qᵢ/(h²/2). Join edge-sharing triangles of the same sign with |qᵢ| ≥ cutoff. A region is screened as localized when its peak density is at least 3 × cutoff, its integrated |Q| ≥ 0.5, and its bounding-box span along each axis is at most 8 normalized units (one third of the domain). All remaining triangles are counted as background. No charge is rounded to an integer, and each triangle belongs to only one bin. Positive and negative contributions are accounted for separately.</p><p>These are adjustable-density, fixed-size heuristic screening criteria, not a proof of local topological quantization, vacuum isolation, or stability. Changing the density cutoff recomputes the snapshot without restarting. The localized fraction is the localized absolute charge divided by the total absolute charge (reported as 0% in the vacuum). Snapshots update every 0.1 simulation time units or on mesh changes.</p></details></article>
+<details class="card" open><summary>Experimental protocol and mathematical limits</summary><p><b>Discovery:</b> every initial field vector is exactly (0,0,1); only its tangent velocity is spatially correlated random noise, with fixed seed and zero boundary velocity. Initial topology is exactly trivial. A smooth evolution with fixed boundary cannot change global Q; oppositely charged local structures may form while net Q remains zero. Charge jumps or poorly resolved triangles are numerical warnings, not physical nucleation.</p><p><b>Controls:</b> vacuum must remain unchanged. A pre-seeded skyrmion tests whether the discretization can preserve a known nonzero charge. The seeded pair tests interaction and possible annihilation, not spontaneous formation. Repeat discovery with β=0, varied seeds, smaller Δt and finer grids. Use identical settings except for the variable being tested.</p><p><b>Model:</b> n(x,y,t) ∈ S², |n|=1. The energy is ∫ [½|∂ₜn|² + ½|∇n|² + β/2 |∂ₓn × ∂ᵧn|² + μ²(1−n₃)] d²x. The kinetic term is canonical; the Skyrme term here is spatial only. This is a classical baby-Skyrme-type model, not a Lorentz-invariant quantum theory. Damping after the selected time removes energy. A finite fixed domain is used; repeat with larger domains in independent studies to establish isolation from boundaries.</p><p><b>Numerics:</b> discrete nearest-neighbor gradient energy, triangle-based quartic-gradient energy, exact tangent forces from the discrete energy, geodesic kick–drift–kick time integration, exact exponential velocity damping, and signed spherical triangle solid angles for Q. E + W<sub>damp</sub> − W<sub>kick</sub> should remain approximately constant. A triangle with any negative pairwise dot product is flagged as under-resolved by a conservative diagnostic. The adaptive solver rejects such states before committing them. During each geodesic drift, a bound on the vertex angular motion keeps every triangle edge below 85°. The fixed-boundary piecewise spherical map therefore stays continuous through accepted steps. The initial charge is checked on every accepted step and remesh. A refinement subdivides each old spherical triangle using normalized edge midpoints; tangent velocities are interpolated and projected. Remeshing changes the discrete Hamiltonian, so its signed and absolute energy changes are logged separately. The time-step controller also checks local energy defects, but is not a proof of time convergence.</p><p><b>Interpretation:</b> a credible result requires resolved charge, low energy-budget error, a finite-sized surviving core, repeated runs and refinement. This tests an added topological sector of Layer A; it does not derive that sector from the original two scalar fields. In 2D the invariant is π₂(S²)=ℤ, not the 3D Hopf invariant π₃(S²).</p></details>
+<script id="core">
+'use strict';
+class Lab{
+ constructor(p){this.p=p;this.N=p.N;this.h=24/(p.N-1);this.h2=this.h*this.h;this.M=p.N*p.N;this.n=new Float64Array(3*this.M);this.v=new Float64Array(3*this.M);this.g=new Float64Array(3*this.M);this.free=new Uint8Array(this.M);this.q=new Float64Array(this.M);this.e=new Float64Array(this.M);this.t=0;this.loss=0;this.inject=0;this.steps=0;this.badEver=0;this.jumps=0;this.lastQ=null;this.tracks=[];this.history=[];this.rngState=p.seed>>>0;this.tri=[];this.edges=[];const N=this.N;for(let y=0;y<N;y++)for(let x=0;x<N;x++){let i=y*N+x;this.n[3*i+2]=1;this.free[i]=(x>0&&y>0&&x<N-1&&y<N-1)?1:0;if(x<N-1)this.edges.push(i,i+1);if(y<N-1)this.edges.push(i,i+N);if(x<N-1&&y<N-1)this.tri.push(i,i+1,i+N,i+N+1,i+N,i+1)}
+ if(p.preset==='seed')this.seedCore(0,0,1);if(p.preset==='pair'){this.seedCore(-5,0,1);this.seedCore(5,0,-1)}if(p.preset==='kick')this.kick(p.amp);this.inject=0;this.force();let a=this.measure();this.E0=a.E;this.Q0=a.Q;this.lastQ=a.Q;this.badEver=a.bad;this.initial=a;this.record(a)}
+ rand(){this.rngState=(Math.imul(1664525,this.rngState)+1013904223)>>>0;return this.rngState/4294967296}
+ seedCore(cx,cy,m){let N=this.N;for(let i=0;i<this.M;i++){if(!this.free[i])continue;let x=(i%N)*this.h-12-cx,y=Math.floor(i/N)*this.h-12-cy,r=Math.hypot(x,y);if(r>=4.7)continue;let s=r/4.7,f=Math.PI*(1-s)*(1-s)*(1+2*s),a=m*Math.atan2(y,x),j=3*i;this.n[j]=Math.sin(f)*Math.cos(a);this.n[j+1]=Math.sin(f)*Math.sin(a);this.n[j+2]=Math.cos(f)}}
+ kick(amp){let N=this.N,M=this.M,u=new Float64Array(3*M);const coarse=13;for(let c=0;c<3;c++){let a=Array.from({length:coarse*coarse},()=>2*this.rand()-1);for(let i=0;i<M;i++){if(!this.free[i])continue;let x=(i%N)/(N-1)*(coarse-1),y=Math.floor(i/N)/(N-1)*(coarse-1),ix=Math.min(coarse-2,Math.floor(x)),iy=Math.min(coarse-2,Math.floor(y)),s=x-ix,t=y-iy;s=s*s*(3-2*s);t=t*t*(3-2*t);let z=(1-t)*((1-s)*a[iy*coarse+ix]+s*a[iy*coarse+ix+1])+t*((1-s)*a[(iy+1)*coarse+ix]+s*a[(iy+1)*coarse+ix+1]);let w=Math.min(1,Math.min(i%N,N-1-i%N,Math.floor(i/N),N-1-Math.floor(i/N))*this.h/2);u[3*i+c]=w*z}}
+ let ss=0,count=0;for(let i=0;i<M;i++){if(!this.free[i])continue;let j=3*i,n=this.n,d=u[j]*n[j]+u[j+1]*n[j+1]+u[j+2]*n[j+2];for(let c=0;c<3;c++){u[j+c]-=d*n[j+c];ss+=u[j+c]**2}count++}let fac=ss>0?amp/Math.sqrt(ss/count):0,old=this.kinetic();for(let j=0;j<u.length;j++)this.v[j]+=fac*u[j];this.inject+=this.kinetic()-old}
+ kinetic(){let s=0;for(let j=0;j<this.v.length;j++)s+=this.v[j]**2;return .5*this.h2*s}
+ force(){let n=this.n,g=this.g,b=this.p.beta/(2*this.h2);g.fill(0);for(let k=0;k<this.edges.length;k+=2){let a=3*this.edges[k],c=3*this.edges[k+1];for(let l=0;l<3;l++){let d=n[a+l]-n[c+l];g[a+l]+=d;g[c+l]-=d}}
+ if(b!==0)for(let k=0;k<this.tri.length;k+=3){let a=3*this.tri[k],j=3*this.tri[k+1],l=3*this.tri[k+2],ux=n[j]-n[a],uy=n[j+1]-n[a+1],uz=n[j+2]-n[a+2],vx=n[l]-n[a],vy=n[l+1]-n[a+1],vz=n[l+2]-n[a+2],uu=ux*ux+uy*uy+uz*uz,vv=vx*vx+vy*vy+vz*vz,uv=ux*vx+uy*vy+uz*vz;for(let c=0;c<3;c++){let u=n[j+c]-n[a+c],v=n[l+c]-n[a+c],du=b*(vv*u-uv*v),dv=b*(uu*v-uv*u);g[j+c]+=du;g[l+c]+=dv;g[a+c]-=du+dv}}
+ let mu=this.p.mu**2*this.h2;for(let i=0;i<this.M;i++){let j=3*i;g[j+2]-=mu;if(!this.free[i]){g[j]=g[j+1]=g[j+2]=0;continue}let d=g[j]*n[j]+g[j+1]*n[j+1]+g[j+2]*n[j+2];for(let c=0;c<3;c++)g[j+c]=-(g[j+c]-d*n[j+c])/this.h2}}
+ damp(dt){if(dt<=0||this.p.damp===0)return;let f=Math.exp(-this.p.damp*dt),K=this.kinetic();for(let j=0;j<this.v.length;j++)this.v[j]*=f;this.loss+=K*(1-f*f)}
+ advance(dt=this.p.dt){let n=this.n,v=this.v,g=this.g;let dampTime=Math.max(0,this.t+dt-Math.max(this.t,this.p.quench));this.damp(dampTime/2);for(let i=0;i<this.M;i++){if(!this.free[i])continue;let j=3*i;for(let c=0;c<3;c++)v[j+c]+=.5*dt*g[j+c];let d=v[j]*n[j]+v[j+1]*n[j+1]+v[j+2]*n[j+2];for(let c=0;c<3;c++)v[j+c]-=d*n[j+c];let w=Math.hypot(v[j],v[j+1],v[j+2]);if(w>1e-14){let c=Math.cos(w*dt),s=Math.sin(w*dt);for(let l=0;l<3;l++){let a=n[j+l],b=v[j+l];n[j+l]=c*a+s*b/w;v[j+l]=c*b-w*s*a}}let len=Math.hypot(n[j],n[j+1],n[j+2]);for(let c=0;c<3;c++)n[j+c]/=len}
+ this.force();for(let i=0;i<this.M;i++){if(!this.free[i])continue;let j=3*i;for(let c=0;c<3;c++)v[j+c]+=.5*dt*g[j+c];let d=v[j]*n[j]+v[j+1]*n[j+1]+v[j+2]*n[j+2];for(let c=0;c<3;c++)v[j+c]-=d*n[j+c]}this.damp(dampTime/2);this.t+=dt;this.steps++}
+ measure(){let n=this.n,v=this.v,q=this.q,e=this.e,h2=this.h2;let K=0,G=0,B=0,U=0,Q=0,plus=0,minus=0,bad=0,minDot=1; q.fill(0);e.fill(0);for(let i=0;i<this.M;i++){let j=3*i,a=.5*h2*(v[j]**2+v[j+1]**2+v[j+2]**2),b=h2*this.p.mu**2*(1-n[j+2]);K+=a;U+=b;e[i]+=a+b}
+ for(let k=0;k<this.edges.length;k+=2){let i=this.edges[k],j=this.edges[k+1],a=3*i,b=3*j,d=.5*((n[a]-n[b])**2+(n[a+1]-n[b+1])**2+(n[a+2]-n[b+2])**2);G+=d;e[i]+=d/2;e[j]+=d/2}
+ for(let k=0;k<this.tri.length;k+=3){let i=this.tri[k],j=this.tri[k+1],l=this.tri[k+2],a=3*i,b=3*j,c=3*l,ux=n[b]-n[a],uy=n[b+1]-n[a+1],uz=n[b+2]-n[a+2],vx=n[c]-n[a],vy=n[c+1]-n[a+1],vz=n[c+2]-n[a+2],cx=uy*vz-uz*vy,cy=uz*vx-ux*vz,cz=ux*vy-uy*vx,d=this.p.beta/(4*h2)*(cx*cx+cy*cy+cz*cz);B+=d;e[i]+=d/3;e[j]+=d/3;e[l]+=d/3;
+ let ab=n[a]*n[b]+n[a+1]*n[b+1]+n[a+2]*n[b+2],bc=n[b]*n[c]+n[b+1]*n[c+1]+n[b+2]*n[c+2],ca=n[c]*n[a]+n[c+1]*n[a+1]+n[c+2]*n[a+2],m=Math.min(ab,bc,ca);minDot=Math.min(minDot,m);if(m<0)bad++;let w=Math.atan2(n[a]*cx+n[a+1]*cy+n[a+2]*cz,1+ab+bc+ca)/(2*Math.PI);Q+=w;if(w>=0)plus+=w;else minus-=w;q[i]+=w/3;q[j]+=w/3;q[l]+=w/3}
+ let E=K+G+B+U;return {t:this.t,E,K,G,B,U,Q,plus,minus,bad,maxEdge:Math.acos(Math.max(-1,Math.min(1,minDot))),loss:this.loss,inject:this.inject,budget:E+this.loss-this.inject}}
+ inspect(a){this.badEver=Math.max(this.badEver,a.bad);if(this.lastQ!==null&&Math.abs(a.Q-this.lastQ)>.5)this.jumps++;this.lastQ=a.Q}
+ findCandidates(a){const N=this.N,seen=new Uint8Array(this.M),out=[];for(let i=0;i<this.M;i++){if(seen[i]||this.n[3*i+2]>=-.45)continue;let queue=[i],sx=0,sy=0;seen[i]=1;for(let j=0;j<queue.length;j++){let u=queue[j],x=u%N,y=Math.floor(u/N);sx+=x;sy+=y;for(let w of [x>0?u-1:-1,x<N-1?u+1:-1,y>0?u-N:-1,y<N-1?u+N:-1])if(w>=0&&!seen[w]&&this.n[3*w+2]<-.45){seen[w]=1;queue.push(w)}}if(queue.length<3)continue;let x=sx/queue.length,y=sy/queue.length,r=3/this.h,charge=0,energy=0;for(let yy=Math.max(0,Math.floor(y-r));yy<=Math.min(N-1,Math.ceil(y+r));yy++)for(let xx=Math.max(0,Math.floor(x-r));xx<=Math.min(N-1,Math.ceil(x+r));xx++)if((xx-x)**2+(yy-y)**2<=r*r){charge+=this.q[yy*N+xx];energy+=this.e[yy*N+xx]}if(Math.abs(charge)<.75)continue;out.push({x,y,charge,energy,radius:Math.sqrt(queue.length*this.h2/Math.PI),since:this.t})}
+ let used=new Set();for(let o of out){let best=-1,dmin=Infinity;for(let j=0;j<this.tracks.length;j++){let p=this.tracks[j],d=Math.hypot(o.x-p.x,o.y-p.y)*this.h;if(!used.has(j)&&Math.sign(o.charge)===Math.sign(p.charge)&&d<2&&d<dmin){best=j;dmin=d}}if(best>=0){o.since=this.tracks[best].since;used.add(best)}if(a.bad||this.jumps||this.badEver)o.since=this.t;o.age=this.t-o.since}this.tracks=out;return out}
+ record(a){this.inspect(a);this.findCandidates(a);this.history.push({...a,candidates:this.tracks.length,persistent:this.tracks.filter(x=>x.age>=5).length,chargeJumps:this.jumps,badEver:this.badEver});return a}
+}
+
+// The base Lab is the unchanged discrete Hamiltonian and geodesic integrator.
+// This controller owns acceptance, rollback, and nested mesh subdivision.
+const HARD_ANGLE=85*Math.PI/180, Q_TOL=1e-6, MIN_DT=1e-6;
+class AdaptiveLab extends Lab {
+ constructor(p){super(p);this.meshWork=0;this.meshAbsWork=0;this.refinements=0;this.rejected=0;this.reasons={geometry:0,charge:0,energy:0};this.events=[];this.stopReason='';this.dtNext=p.dt;this.lastDt=0;this.lastRecord=0;this.checkpointN=new Float64Array(this.n.length);this.checkpointV=new Float64Array(this.v.length);this.state=this.decorate(this.initial);this.history=[{...this.state,candidates:this.tracks.length,persistent:0,chargeJumps:0,badEver:this.badEver}];if(!this.valid(this.state)||Math.abs(this.Q0-Math.round(this.Q0))>=Q_TOL)this.stopReason='Initial state is not admissible. Start on a finer grid.';}
+ decorate(a){return {...a,rawBudget:a.budget,budget:a.budget-this.meshWork,grid:this.N,spacing:this.h,acceptedDt:this.lastDt,nextDt:this.dtNext,rejected:this.rejected,refinements:this.refinements,meshWork:this.meshWork,meshAbsWork:this.meshAbsWork,geometryRejects:this.reasons.geometry,chargeRejects:this.reasons.charge,energyRejects:this.reasons.energy};}
+ valid(a){return Number.isFinite(a.E)&&Number.isFinite(a.Q)&&Number.isFinite(a.maxEdge)&&a.bad===0&&a.maxEdge<HARD_ANGLE&&Math.abs(a.Q-this.Q0)<Q_TOL;}
+ canRefine(){return 2*this.N-1<=this.p.maxGrid;}
+ refine(){if(!this.canRefine()||!this.valid(this.state))return false;const oldN=this.N,oldn=this.n,oldv=this.v,N=2*oldN-1,oldE=this.state.E;
+   const fine=new Lab({...this.p,N,preset:'vacuum'});
+   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+     const X=x>>1,Y=y>>1,i=Y*oldN+X,j=3*(y*N+x);let a=i,b=i;
+     // The original cell diagonal joins (X+1,Y) to (X,Y+1).
+     if(x%2&&y%2){a=i+1;b=i+oldN;}else if(x%2){b=i+1;}else if(y%2){b=i+oldN;}
+     a*=3;b*=3;let len=0;for(let c=0;c<3;c++){fine.n[j+c]=oldn[a+c]+oldn[b+c];len+=fine.n[j+c]**2;fine.v[j+c]=.5*(oldv[a+c]+oldv[b+c]);}len=Math.sqrt(len);if(!(len>1e-12))return false;
+     for(let c=0;c<3;c++)fine.n[j+c]/=len;
+     const dot=fine.n[j]*fine.v[j]+fine.n[j+1]*fine.v[j+1]+fine.n[j+2]*fine.v[j+2];for(let c=0;c<3;c++)fine.v[j+c]=fine.free[j/3]?fine.v[j+c]-dot*fine.n[j+c]:0;
+   }
+   fine.force();let a=fine.measure();if(!this.valid(a))return false;
+   for(let key of ['N','M','h','h2','n','v','g','free','q','e','tri','edges'])this[key]=fine[key];
+   const dE=a.E-oldE;this.meshWork+=dE;this.meshAbsWork+=Math.abs(dE);this.refinements++;this.events.push({t:this.t,from:oldN,to:N,dE,Q:a.Q,maxAngle:a.maxEdge*180/Math.PI});
+   this.tracks=[];this.checkpointN=new Float64Array(this.n.length);this.checkpointV=new Float64Array(this.v.length);this.dtNext=Math.min(this.dtNext*.5,this.p.dt);this.state=this.decorate(this.measure());this.record(this.state);this.lastRecord=this.t;return true;
+ }
+ driftBound(dt){let w=0;for(let j=0;j<this.v.length;j+=3){w=Math.max(w,Math.hypot(this.v[j],this.v[j+1],this.v[j+2])+.5*dt*Math.hypot(this.g[j],this.g[j+1],this.g[j+2]));}return 2*dt*w;}
+ reject(kind){this.rejected++;this.reasons[kind]++;}
+ adaptiveStep(){if(this.stopReason)return false;
+   const trigger=this.p.refineAngle*Math.PI/180;
+   if(this.state.maxEdge>=trigger&&this.canRefine()){if(!this.refine()){this.stopReason='Refinement failed admissibility. No unsafe state was accepted.';return false;}}
+   let dt=Math.min(this.dtNext,this.p.dt, .15*this.h/Math.sqrt(1+4*this.p.beta/this.h2));
+   // Split exactly at damping onset, if it falls inside the proposed step.
+   if(this.p.quench-this.t>=MIN_DT&&this.t+dt>this.p.quench)dt=this.p.quench-this.t;
+   const old=this.state;
+   for(let trial=0;trial<24;trial++){
+     if(dt<MIN_DT){this.stopReason='Minimum time step reached. Restart with smoother excitation or a finer/larger allowed grid.';return false;}
+     // A triangle inequality on S² bounds every edge for the entire drift.
+     if(!Number.isFinite(dt)||old.maxEdge+this.driftBound(dt)>=HARD_ANGLE){this.reject('geometry');dt*=.5;continue;}
+     this.checkpointN.set(this.n);this.checkpointV.set(this.v);const t=this.t,loss=this.loss,steps=this.steps;
+     super.advance(dt);let a=this.measure();const defect=Math.abs((a.budget-this.meshWork)-old.budget)/Math.max(1,Math.abs(old.E));
+     let reason=!Number.isFinite(a.Q)||Math.abs(a.Q-this.Q0)>=Q_TOL?'charge':!this.valid(a)?'geometry':!Number.isFinite(defect)||defect>2e-5?'energy':null;
+     if(reason){this.n.set(this.checkpointN);this.v.set(this.checkpointV);this.t=t;this.loss=loss;this.steps=steps;this.force();this.reject(reason);dt*=.5;continue;}
+     this.lastDt=dt;this.dtNext=Math.min(this.p.dt,dt*(defect<2e-6?1.15:1));this.state=this.decorate(a);this.inspect(this.state);
+     if(this.t-this.lastRecord>=.1){this.record(this.state);this.lastRecord=this.t;}
+     return true;
+   }
+   this.stopReason='Step retry limit reached; state rolled back. No unsafe step was accepted.';return false;
+ }
+ // After a deliberate velocity kick, refresh the energy baseline for acceptance.
+ refresh(){this.state=this.decorate(this.measure());this.record(this.state);this.lastRecord=this.t;}
+}
+</script>
+<script id="clustering">
+// Read-only snapshot analysis on the same oriented spherical triangles as Lab.measure.
+// Each triangle contributes to exactly one bin: accepted localized cluster or background.
+function chargeClusters(lab,cut=.01){
+ const C=lab.N-1,T=2*C*C,n=lab.n,tri=lab.tri,area=lab.h2/2;
+ const w=new Float64Array(T),labels=new Int32Array(T),seen=new Uint8Array(T),queue=new Int32Array(T);
+ let plus=0,minus=0;
+ for(let i=0;i<T;i++){
+  const a=3*tri[3*i],b=3*tri[3*i+1],c=3*tri[3*i+2];
+  const ux=n[b]-n[a],uy=n[b+1]-n[a+1],uz=n[b+2]-n[a+2],vx=n[c]-n[a],vy=n[c+1]-n[a+1],vz=n[c+2]-n[a+2];
+  const cx=uy*vz-uz*vy,cy=uz*vx-ux*vz,cz=ux*vy-uy*vx;
+  const ab=n[a]*n[b]+n[a+1]*n[b+1]+n[a+2]*n[b+2],bc=n[b]*n[c]+n[b+1]*n[c+1]+n[b+2]*n[c+2],ca=n[c]*n[a]+n[c+1]*n[a+1]+n[c+2]*n[a+2];
+  const q=Math.atan2(n[a]*cx+n[a+1]*cy+n[a+2]*cz,1+ab+bc+ca)/(2*Math.PI);
+  w[i]=q;if(q>=0)plus+=q;else minus+=q;
+ }
+ let clusters=[],localizedPlus=0,localizedMinus=0,components=0;
+ const min=area*cut;
+ for(let i=0;i<T;i++){
+  if(seen[i]||Math.abs(w[i])<min)continue;
+  const sign=Math.sign(w[i]);let end=1,Q=0,peak=0,sx=0,sy=0,x0=C,y0=C,x1=0,y1=0;
+  queue[0]=i;seen[i]=1;components++;
+  function add(j){if(j>=0&&!seen[j]&&sign*w[j]>=min){seen[j]=1;queue[end++]=j}}
+  for(let k=0;k<end;k++){
+   const j=queue[k],cell=j>>1,x=cell%C,y=Math.floor(cell/C),odd=j&1,q=w[j];
+   Q+=q;peak=Math.max(peak,Math.abs(q)/area);sx+=Math.abs(q)*(x+(odd?2/3:1/3));sy+=Math.abs(q)*(y+(odd?2/3:1/3));
+   x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,y);y1=Math.max(y1,y+1);
+   add(j^1);if(!odd){if(x>0)add(j-1);if(y>0)add(j-2*C+1)}else{if(x<C-1)add(j+1);if(y<C-1)add(j+2*C-1)}
+  }
+  // Fixed physical screening scales; no charge rounding, no overlapping regions.
+  const span=Math.max(x1-x0,y1-y0)*lab.h;
+  if(peak<3*cut||Math.abs(Q)<.5||span>8)continue;
+  const id=clusters.length+1;
+  for(let k=0;k<end;k++)labels[queue[k]]=id;
+  clusters.push({id,Q,peak,x:sx/Math.abs(Q)*lab.h-12,y:sy/Math.abs(Q)*lab.h-12,triangles:end});
+  if(Q>0)localizedPlus+=Q;else localizedMinus+=Q;
+ }
+ // Sum residual directly, rather than defining it by subtraction.
+ let backgroundPlus=0,backgroundMinus=0;
+ for(let i=0;i<T;i++)if(!labels[i]){if(w[i]>=0)backgroundPlus+=w[i];else backgroundMinus+=w[i]}
+ return {t:lab.t,N:lab.N,cut,w,labels,clusters,components,plus,minus,localizedPlus,localizedMinus,backgroundPlus,backgroundMinus,closure:(localizedPlus+backgroundPlus-plus)+(localizedMinus+backgroundMinus-minus),absClosure:Math.abs(localizedPlus+backgroundPlus-plus)+Math.abs(localizedMinus+backgroundMinus-minus),fraction:plus-minus>1e-12?(localizedPlus-localizedMinus)/(plus-minus):0};
+}
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),fmt=(x,d=3)=>Number.isFinite(x)?x.toFixed(d):'invalid';let lab,running=false,dirty=false,last=null;const ids=['preset','grid','maxGrid','refineAngle','dt','seed','beta','mu','amp','damp','quench'];
+// Independent display; does not modify the solver or original diagnostics.
+let clusterSnapshot=null,clusterOwner=null;
+function renderClusters(force=false){
+ const cut=+$('clusterCut').value;
+ if(!force&&clusterOwner===lab&&clusterSnapshot&&clusterSnapshot.N===lab.N&&clusterSnapshot.cut===cut&&lab.t-clusterSnapshot.t<.1)return;
+ const a=chargeClusters(lab,cut);clusterSnapshot=a;clusterOwner=lab;
+ $('clusterTime').textContent=`Snapshot t = ${fmt(a.t,3)} · ${a.N}² grid · density threshold ${fmt(cut,4)} / peak ${fmt(3*cut,4)}`;
+ const values=[['Localized clusters',a.clusters.length],['Above-threshold regions',a.components],['Localized + / − Q',fmt(a.localizedPlus,3)+' / '+fmt(a.localizedMinus,3)],['Background + / − Q',fmt(a.backgroundPlus,3)+' / '+fmt(a.backgroundMinus,3)],['Localized share of |Q|',fmt(100*a.fraction,1)+'%'],['Charge partition error',a.absClosure.toExponential(2)]];
+ $('clusterMetrics').innerHTML=values.map(([k,v])=>`<div class="metric"><span>${k}</span><strong>${v}</strong></div>`).join('');
+ const C=a.N-1,c=$('clusterMap');c.width=c.height=4*C;const ctx=c.getContext('2d'),im=ctx.createImageData(c.width,c.height);
+ const area=lab.h2/2;
+ for(let y=0;y<4*C;y++)for(let x=0;x<4*C;x++){
+  const localX=x&3,localY=y&3,d=localX+localY; // rasterize each triangle; split pixels exactly on the diagonal evenly
+  const t=2*((y>>2)*C+(x>>2))+(d>3||(d===3&&localX>=2)?1:0);
+  const q=a.w[t],active=a.labels[t]>0,base=[15,22,32],end=q>=0?(active?[118,240,223]:[54,87,91]):(active?[255,152,93]:[95,70,59]);
+  const s=active?.55+.45*Math.min(1,Math.sqrt(Math.abs(q)/area/.25)):Math.min(1,Math.sqrt(Math.abs(q)/area/.1));
+  const k=4*(y*4*C+x);for(let j=0;j<3;j++)im.data[k+j]=base[j]+s*(end[j]-base[j]);im.data[k+3]=255;
+ }
+ ctx.putImageData(im,0,0);
+ $('clusterTable').innerHTML=a.clusters.length?'<table><thead><tr><th>Region</th><th>x, y</th><th>Charge</th><th>Peak |q|</th></tr></thead><tbody>'+a.clusters.map(o=>`<tr><td>${o.id}</td><td>${fmt(o.x,2)}, ${fmt(o.y,2)}</td><td>${fmt(o.Q,4)}</td><td>${fmt(o.peak,3)}</td></tr>`).join('')+'</tbody></table>':'<p>No connected region passes the localization screen at this snapshot.</p>';
+}
+
+function params(){return {preset:$('preset').value,N:+$('grid').value,maxGrid:+$('maxGrid').value,refineAngle:+$('refineAngle').value,dt:+$('dt').value,seed:+$('seed').value||0,beta:+$('beta').value,mu:+$('mu').value,amp:+$('amp').value,damp:+$('damp').value,quench:+$('quench').value}}
+function labels(){for(let i of ['beta','mu','amp','damp'])$(i+'Out').textContent=fmt(+$(i).value,2);$('dirty').textContent=dirty?'Parameters changed — restart to apply.':''}
+function toggle(v){running=v;$('play').textContent=v?'Pause':'Run'}
+function reset(){toggle(false);dirty=false;labels();lab=new AdaptiveLab(params());last=lab.state;for(let name of ['orientation','charge','energy','south']){$(name).width=lab.N;$(name).height=lab.N}render()}
+function colorHue(h){let k=(h*6+6)%6,x=1-Math.abs(k%2-1);return k<1?[1,x,0]:k<2?[x,1,0]:k<3?[0,1,x]:k<4?[0,x,1]:k<5?[x,0,1]:[1,0,x]}
+function drawMap(id,fn,marks=false){let c=$(id);if(c.width!==lab.N||c.height!==lab.N){c.width=lab.N;c.height=lab.N}let ctx=c.getContext('2d'),im=ctx.createImageData(lab.N,lab.N);for(let i=0;i<lab.M;i++){let a=fn(i);for(let j=0;j<3;j++)im.data[4*i+j]=a[j];im.data[4*i+3]=255}ctx.putImageData(im,0,0);if(marks){ctx.lineWidth=.55;for(let o of lab.tracks){ctx.strokeStyle=o.charge>0?'#80e5d8':'#ffac76';ctx.beginPath();ctx.arc(o.x,o.y,3/lab.h,0,2*Math.PI);ctx.stroke();ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(o.x-1,o.y-1,2,2)}}}
+function maps(){let n=lab.n;drawMap('orientation',i=>{let z=n[3*i+2],s=1-Math.abs(z),h=colorHue(Math.atan2(n[3*i+1],n[3*i])/(2*Math.PI));let b=z>0?z:0;return h.map(x=>255*(b+s*(.15+.85*x)))});drawMap('charge',i=>{let q=lab.q[i]/lab.h2,a=Math.min(1,Math.sqrt(Math.abs(q)/.25)),base=[17,26,39],end=q>=0?[118,240,223]:[255,152,93];return base.map((x,j)=>x+(end[j]-x)*a)},true);drawMap('energy',i=>{let a=Math.min(1,Math.log1p(lab.e[i]/lab.h2)/Math.log(21)),stops=[[8,13,21],[38,85,139],[255,203,116],[255,255,255]],u=a*3,j=Math.min(2,Math.floor(u)),f=u-j;return stops[j].map((x,k)=>x+(stops[j+1][k]-x)*f)});drawMap('south',i=>{let a=(1-n[3*i+2])/2;return [8+247*a,13+242*a,21+234*a]},true)}
+function plot(){let c=$('plot'),g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);g.fillStyle='#080d15';g.fillRect(0,0,W,H);let hist=lab.history,tn=Math.max(1,lab.t),L=58,R=W-14;let maxE=1,maxQ=1;for(let a of hist){maxE=Math.max(maxE,a.E,a.budget);maxQ=Math.max(maxQ,Math.abs(a.Q),a.plus,a.minus)}maxE*=1.08;maxQ*=1.08;g.font='12px monospace';function chart(top,bottom,lo,hi,series,title){let y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top),x=t=>L+(R-L)*t/tn;g.fillStyle='#a7b6c9';g.fillText(title,L,top-7);for(let j=0;j<=4;j++){let v=lo+(hi-lo)*j/4;g.strokeStyle='#263649';g.beginPath();g.moveTo(L,y(v));g.lineTo(R,y(v));g.stroke();g.fillStyle='#a7b6c9';g.fillText(fmt(v,1),4,y(v)+4)}for(let [key,col,dash] of series){g.strokeStyle=col;g.lineWidth=1.8;g.setLineDash(dash?[5,4]:[]);g.beginPath();let first=true;for(let a of hist){let v=a[key];if(!Number.isFinite(v))continue;let xx=x(a.t),yy=y(v);if(first){g.moveTo(xx,yy);first=false}else g.lineTo(xx,yy)}g.stroke();g.setLineDash([])}for(let j=0;j<=4;j++){let t=tn*j/4;g.fillStyle='#a7b6c9';g.fillText(fmt(t,1),x(t)-8,bottom+16)}}chart(24,147,0,maxE,[['E','#80e5d8',false],['budget','#f5f5f5',true]],'ENERGY');chart(199,340,-maxQ,maxQ,[['Q','#80e5d8',false],['plus','#f5c66c',false],['minus','#b49afa',false]],'TOPOLOGICAL CHARGE');}
+function render(){let a=last,err=(a.budget-lab.E0)/Math.max(1,Math.abs(lab.E0)),items=[['Time',fmt(a.t,2)],['Total energy',fmt(a.E,2)],['Net Q',fmt(a.Q,5)],['Adjusted budget error',fmt(100*err,4)+'%'],['Raw budget error',fmt(100*(a.rawBudget-lab.E0)/Math.max(1,Math.abs(lab.E0)),4)+'%'],['Active grid',lab.N+'²'],['Accepted Δt',fmt(lab.lastDt,6)],['Rejected trials',lab.rejected],['Refinements',lab.refinements],['Signed remesh ΔE',fmt(lab.meshWork,4)],['Absolute remesh ΔE',fmt(lab.meshAbsWork,4)],['Positive / negative Q',fmt(a.plus,2)+' / −'+fmt(a.minus,2)],['Damping loss',fmt(a.loss,2)],['Under-resolved triangles',a.bad+' (peak '+lab.badEver+')'],['Persistent candidates',lab.tracks.filter(x=>x.age>=5).length]];$('metrics').innerHTML=items.map(([k,v])=>`<div class="metric"><span>${k}</span><strong>${v}</strong></div>`).join('');let warn=!!lab.stopReason||lab.badEver||lab.jumps||Math.abs(err)>.01||lab.meshAbsWork/Math.max(1,Math.abs(lab.E0))>.01;let msg=lab.stopReason?'PAUSED · '+lab.stopReason:warn?'Caution: energy or remesh error exceeds screening tolerance; repeat at finer initial resolution.':lab.tracks.some(o=>o.age>=5)?'Persistent candidate; accepted evolution preserves Q. Repeat at finer initial resolution and test without damping.':'Topology guard active. No persistent resolved candidate yet.';$('status').className=warn?'warn':'mono';$('status').textContent=msg;$('events').innerHTML=lab.events.length?'<table><tr><th>Time</th><th>Grid</th><th>ΔE</th><th>Q</th></tr>'+lab.events.map(e=>`<tr><td>${fmt(e.t,3)}</td><td>${e.from} → ${e.to}</td><td>${fmt(e.dE,4)}</td><td>${fmt(e.Q,5)}</td></tr>`).join('')+'</table>':'<p>No refinements yet.</p>';$('initial').textContent=`Initial E = ${fmt(lab.E0,4)}; initial Q = ${fmt(lab.Q0,6)}; grid ${lab.N}²; h = ${fmt(lab.h,4)}; max triangle edge ${fmt(a.maxEdge*180/Math.PI,1)}°; injected energy ${fmt(a.inject,2)}.`;let h='<table><thead><tr><th>x, y</th><th>Disk Q</th><th>Core radius</th><th>Age</th></tr></thead><tbody>';for(let o of lab.tracks)h+=`<tr><td>${fmt(o.x*lab.h-12,1)}, ${fmt(o.y*lab.h-12,1)}</td><td>${fmt(o.charge,3)}</td><td>${fmt(o.radius,2)}</td><td>${fmt(o.age,2)}</td></tr>`;$('candidates').innerHTML=lab.tracks.length?h+'</tbody></table>':'<p>No candidates satisfying the local-charge threshold.</p>';maps();plot();renderClusters()}
+function step(count){for(let i=0;i<count;i++){if(!lab.adaptiveStep()){toggle(false);break}}last=lab.decorate(lab.measure());lab.state=last;lab.findCandidates(last);render()}
+function frame(){if(running)step(+$('speed').value);requestAnimationFrame(frame)}
+function save(blob,name){let a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+for(let id of ids)$(id).addEventListener('input',()=>{dirty=true;labels();toggle(false)});$('play').onclick=()=>{if(dirty)reset();if(!lab.stopReason)toggle(!running)};$('step').onclick=()=>{if(dirty)reset();toggle(false);step(1)};$('reset').onclick=reset;$('probe').onclick=()=>{if(dirty)reset();if(lab.stopReason)return;lab.kick(.25);lab.refresh();last=lab.state;render()};$('csv').onclick=()=>{let arr=lab.history.slice();if(arr[arr.length-1].t===last.t)arr.pop();arr.push({...last,candidates:lab.tracks.length,persistent:lab.tracks.filter(x=>x.age>=5).length,chargeJumps:lab.jumps,badEver:lab.badEver});let keys=Object.keys(arr[0]),p=lab.p,pk=Object.keys(p);save(new Blob([[...pk,...keys].join(',')+'\n'+arr.map(a=>[...pk.map(k=>p[k]),...keys.map(k=>a[k]??'')].join(',')).join('\n')],{type:'text/csv'}),'counterflow-adaptive-topology.csv')};$('meshCsv').onclick=()=>{const keys=['t','from','to','dE','Q','maxAngle'];save(new Blob([keys.join(',')+'\n'+lab.events.map(e=>keys.map(k=>e[k]).join(',')).join('\n')],{type:'text/csv'}),'counterflow-mesh-events.csv')};$('png').onclick=()=>{let c=document.createElement('canvas');c.width=c.height=1024;let g=c.getContext('2d');g.imageSmoothingEnabled=false;['orientation','charge','energy','south'].forEach((id,i)=>g.drawImage($(id),i%2*512,Math.floor(i/2)*512,512,512));c.toBlob(b=>save(b,'counterflow-adaptive-topology.png'))};$('clusterCut').addEventListener('change',()=>renderClusters(true));reset();requestAnimationFrame(frame);
+</script></body></html>
